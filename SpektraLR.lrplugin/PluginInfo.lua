@@ -16,7 +16,7 @@ return {
         },
         f:static_text {
           title = 'Vide = ' .. Spektra.commandeParDefaut()
-            .. ', posée par SpektraLab ▸ Réglages ▸ Agents ▸ Installer (l\'accès doit y être activé).',
+            .. ' (SpektraLab 2.5 ou plus ; activer l\'accès dans ses Réglages ▸ Général ▸ Agents).',
           width_in_chars = 70, height_in_lines = 2,
         },
       },

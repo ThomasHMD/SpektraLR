@@ -20,10 +20,10 @@ Toutes les versions sont dans les [Releases](https://github.com/ThomasHMD/Spektr
 |---|---|---|
 | Où | dans Développement, en direct, avec le curseur Quantité | Bibliothèque ▸ Modules externes ▸ SpektraLR… : un TIFF 16 bits revient, empilé sur le RAW |
 | Rendu | la couleur et les tons du film tiré sur son papier | le tirage complet, calculé photo par photo : film, papier, halo, grain à l'échelle du négatif |
-| Films | 20 | 25 : les mêmes, plus Tri-X 400, HP5 Plus, T-Max 100, Acros II et CineStill 800T |
+| Films | 20 | tous ceux de SpektraLab (128 en 2.5.1), dont ces 20 |
 | Grain | celui de Lightroom, réglé selon la sensibilité du film | celui du film, à la taille du négatif (135, 120…) |
 | Halo | non | oui, réglable de 0 à 4 fois celui du film |
-| Il faut | Lightroom Classic ou Camera Raw, Mac ou Windows | un Mac avec [SpektraLab](https://spektralab.app) 1.3.4 ou plus |
+| Il faut | Lightroom Classic ou Camera Raw, Mac ou Windows | un Mac avec [SpektraLab](https://spektralab.app) 2.5 ou plus |
 | Temps | instantané | environ 8 s par photo de 26 Mpx |
 
 ## Démarrer
@@ -44,11 +44,15 @@ N'utilisez pas « Importer des profils et des paramètres prédéfinis » : Ligh
 
 ### Le module (Mac)
 
-1. Installez [SpektraLab](https://spektralab.app). Dans SpektraLab ▸ Réglages ▸ Agents, activez l'accès, puis cliquez sur « Installer » : la commande `spektralab` est posée dans `~/.local/bin/`.
+1. Installez [SpektraLab](https://spektralab.app) 2.5 ou plus dans Applications. Dans SpektraLab ▸ Réglages ▸ Général ▸ Agents, activez « Allow agents to use SpektraLab ». Le module appelle l'application elle-même (ou le script `~/.local/bin/spektralab` s'il est là ; un autre chemin se règle dans le Gestionnaire de modules externes de Lightroom).
 2. Dans Lightroom ▸ Fichier ▸ Gestionnaire de modules externes ▸ Ajouter, choisissez `SpektraLR.lrplugin`.
-3. Sélectionnez des RAW, puis Bibliothèque ▸ Modules externes ▸ **SpektraLR…** Choisissez le film, le papier (par défaut celui que conseille le film), le format du négatif, le halo et le grain, puis la recette d'export (par défaut « TIFF 16-bit — ProPhoto »).
+3. Sélectionnez des RAW, puis Bibliothèque ▸ Modules externes ▸ **SpektraLR…** Choisissez le film, le papier (par défaut celui que conseille le film), le format du négatif, le halo et le grain, puis la recette d'export (par défaut « TIFF 16-bit · ProPhoto »). SpektraLab s'ouvre tout seul, masqué, s'il ne tourne pas.
 
 Le tirage sort à côté du RAW, nommé `<photo>_<film>_<papier>.tif`, et arrive dans le catalogue, empilé au-dessus de l'original. Le module reprend l'exposition et la balance des blancs de Lightroom. Le recadrage et les retouches locales se font ensuite sur le TIFF : recadrer après coup, c'est ce que fait l'agrandisseur, et le grain garde la taille du négatif entier.
+
+Pour les développer, SpektraLab a besoin des RAW dans une bibliothèque : le module tient son propre catalogue, `~/Library/Application Support/SpektraLR/SpektraLR.spkcatalog`, qui ne fait que les référencer (rien n'est copié, une entrée par RAW tiré). Les retouches faites dans SpektraLab sur ce catalogue se gardent en décochant « repartir des réglages par défaut ».
+
+SpektraLab 2.5 active la « Negative Hue Correction » sur les nouvelles images : les négatifs sortent alors plus froids et plus magenta qu'avec SpektraLab 1.3.4. Pour retrouver l'ancien rendu, la couper dans SpektraLab ▸ Réglages ▸ Développement avant le premier tirage d'un RAW (les images déjà tirées gardent leur réglage).
 
 ## Les films
 
@@ -57,7 +61,7 @@ Portra 160, 400, 800 et 800 poussé d'un et de deux diaphs, Ektar 100, Gold 200,
 
 Diapositives, scannées : Fujifilm Provia 100F, Velvia 100, Kodak Ektachrome E100, Kodachrome 64.
 
-Avec le module seulement : Kodak Tri-X 400, T-Max 100, Ilford HP5 Plus 400, Fujifilm Acros II, CineStill 800T.
+Le module propose tous les films de SpektraLab, dont Kodak Tri-X 400, T-Max 100, Ilford HP5 Plus 400, Fujifilm Acros II et CineStill 800T. Un film noir et blanc se tire sur un papier noir et blanc, un film couleur sur un papier couleur.
 
 ## Exemples
 
@@ -75,7 +79,7 @@ Les presets sur des copies virtuelles de RAW de mon X-T4, remises au rendu par d
 
 ### Le module
 
-Les rendus du module, sur les mêmes RAW, sans autre retouche.
+Les rendus du module (faits avec SpektraLab 1.3.4), sur les mêmes RAW, sans autre retouche.
 
 <p align="center"><img src="docs/figures/spektralr-planche-halo.jpg" width="620" alt="Le halo en gros plan : CineStill sans halo, avec le halo du film, avec un halo triplé, et la Portra 400"></p>
 
@@ -99,7 +103,7 @@ Les rendus du module, sur les mêmes RAW, sans autre retouche.
 | [`presets/SpektraLR/`](presets/SpektraLR/) | les profils, les presets, leurs licences et leur `CHANGELOG.txt` |
 | [`outils/`](outils/) | le calcul des profils (`fabriquer_profils.py`, avec spektrafilm) et l'écriture des tables au format d'Adobe (`adobe_table.py`) |
 | [`outils/essai-lr/`](outils/essai-lr/) | un module d'essai qui pilote Lightroom par fichiers (copies virtuelles, presets, exports), et la comparaison entre Lightroom et la table |
-| [`tests/`](tests/) | les contrôles : `lua tests/test_hors_lr.lua`, `lua tests/test_avec_cli.lua <copie d'un RAW>` (le module entier, avec la vraie commande SpektraLab), `python3 tests/test_profils.py` |
+| [`tests/`](tests/) | les contrôles : `lua tests/test_hors_lr.lua`, `lua tests/test_simule.lua` (le module entier, réponses de SpektraLab simulées), `lua tests/test_avec_cli.lua <copie d'un RAW>` (le module entier, avec la vraie commande SpektraLab), `python3 tests/test_profils.py` |
 | [`docs/`](docs/) | la fabrication des profils, les planches |
 
 Refaire les profils : installez spektrafilm (0.3.4), récupérez `dng_render.cpp` du [DNG SDK d'Adobe](https://helpx.adobe.com/camera-raw/desktop/dng-and-file-formats/digital-negative.html), puis `python outils/fabriquer_profils.py --dng-render dng_render.cpp --sortie <dossier>`.

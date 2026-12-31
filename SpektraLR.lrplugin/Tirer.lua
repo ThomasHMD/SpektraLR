@@ -1,7 +1,7 @@
 --[[ Tirer.lua : Bibliothèque (ou Fichier) ▸ Modules externes ▸ SpektraLR…
 
-Pour chaque RAW choisi, SpektraLab développe le négatif et le tire sur papier (CLI `spektralab` : reset, edit,
-export). Le fichier sort à côté de l'original et rentre au catalogue, empilé au-dessus de lui.
+Pour chaque RAW choisi, SpektraLab développe le négatif et le tire sur papier (CLI `spektralab` de la 2.5 : import,
+réglages, export). Le fichier sort à côté de l'original et rentre au catalogue, empilé au-dessus de lui.
 ]]
 local LrApplication = import 'LrApplication'
 local LrBinding = import 'LrBinding'
@@ -19,12 +19,6 @@ local TITRE = Tirage.TITRE
 -- SpektraLab part du fichier brut du boîtier : un JPEG ou un TIFF n'a plus de négatif à développer.
 local FORMATS_BRUTS = { RAW = true, DNG = true }
 
-local function champ(schema, chemin)
-  for _, f in ipairs(schema.fields or {}) do
-    if f.path == chemin then return f end
-  end
-end
-
 local function valeurDans(items, v)
   for _, item in ipairs(items) do
     if item.value == v then return v end
@@ -37,13 +31,17 @@ local function valeurQuiContient(items, motif)
   end
 end
 
--- Lit films, papiers, recettes et schéma ; ouvre la fenêtre. Renvoie les choix, ou nil si annulé ou impossible.
+-- Vérifie la version, lit films, papiers et recettes, ouvre la fenêtre. Renvoie les choix, ou nil si annulé ou impossible.
 local function demanderChoix(context)
-  local stocks, recettes, schema, erreur
-  stocks, erreur = Spektra.appeler { 'stocks' }
-  if stocks then recettes, erreur = Spektra.appeler { 'recipes' } end
-  if recettes then schema, erreur = Spektra.appeler { 'schema' } end
-  if not schema then
+  local stocks, recettes, erreur
+  local ok, erreurVersion = Spektra.verifierVersion()
+  if not ok then
+    LrDialogs.message('SpektraLab ne convient pas.', erreurVersion, 'critical')
+    return nil
+  end
+  stocks, erreur = Spektra.appeler('list_stocks')
+  if stocks then recettes, erreur = Spektra.appeler('list_recipes') end
+  if not recettes then
     LrDialogs.message('SpektraLab ne répond pas.', erreur, 'critical')
     return nil
   end
@@ -53,24 +51,19 @@ local function demanderChoix(context)
     return nil
   end
 
-  local filmsParId = {}
+  local filmsParId, papiersParId = {}, {}
   local films, papiers, formats, listeRecettes = {}, { { title = 'Celui que conseille le film', value = '' } }, {}, {}
   for _, s in ipairs(stocks.films or {}) do
     filmsParId[s.id] = s
     films[#films + 1] = { title = s.name or s.id, value = s.id }
   end
-  for _, s in ipairs(stocks.papers or {}) do papiers[#papiers + 1] = { title = s.name or s.id, value = s.id } end
-  local fFormat = champ(schema, 'params.filmFrame')
-  for _, id in ipairs(fFormat and fFormat.enum or {}) do formats[#formats + 1] = { title = id, value = id } end
+  for _, s in ipairs(stocks.papers or {}) do
+    papiersParId[s.id] = s
+    papiers[#papiers + 1] = { title = s.name or s.id, value = s.id }
+  end
+  for _, id in ipairs(Reglages.FORMATS) do formats[#formats + 1] = { title = id, value = id } end
   for _, r in ipairs(recettes.recipes) do
     listeRecettes[#listeRecettes + 1] = { title = r.name .. ' (' .. tostring(r.format or '?') .. ')', value = r.name }
-  end
-  local fHalo = champ(schema, 'params.effects.halation') or { min = 0, max = 3 }
-  local fGrain = champ(schema, 'params.effects.grain') or { min = 0, max = 3 }
-  local fBalance = champ(schema, 'decode.whiteBalance')
-  local balanceTelleQuelle
-  for _, v in ipairs(fBalance and fBalance.enum or {}) do
-    if string.lower(v):gsub('[^a-z]', '') == 'asshot' then balanceTelleQuelle = v end
   end
 
   local prefs = LrPrefs.prefsForPlugin()
@@ -78,7 +71,7 @@ local function demanderChoix(context)
   p.film = valeurDans(films, prefs.film) or (films[1] and films[1].value)
   p.papier = valeurDans(papiers, prefs.papier) or ''
   p.format = valeurDans(formats, prefs.format) or valeurQuiContient(formats, '135') or (formats[1] and formats[1].value)
-  -- Par défaut une recette TIFF (SpektraLab livre « TIFF 16-bit — ProPhoto ») : Lightroom la retouche sans perte.
+  -- Par défaut une recette TIFF (SpektraLab livre « TIFF 16-bit · ProPhoto ») : Lightroom la retouche sans perte.
   p.recette = valeurDans(listeRecettes, prefs.recette) or valeurQuiContient(listeRecettes, 'lightroom')
     or valeurQuiContient(listeRecettes, 'tiff') or listeRecettes[1].value
   p.halo = prefs.halo ~= false
@@ -110,11 +103,9 @@ local function demanderChoix(context)
     ligne('Film', f:popup_menu { items = films, value = LrView.bind 'film', width_in_chars = 32 }),
     ligne('Papier', f:popup_menu { items = papiers, value = LrView.bind 'papier', width_in_chars = 32 }),
   }
-  if formats[1] then
-    lignes[#lignes + 1] = ligne('Format du négatif', f:popup_menu { items = formats, value = LrView.bind 'format' })
-  end
-  lignes[#lignes + 1] = ligne('Halo', effet('halo', fHalo))
-  lignes[#lignes + 1] = ligne('Grain', effet('grain', fGrain))
+  lignes[#lignes + 1] = ligne('Format du négatif', f:popup_menu { items = formats, value = LrView.bind 'format' })
+  lignes[#lignes + 1] = ligne('Halo', effet('halo', Reglages.HALO))
+  lignes[#lignes + 1] = ligne('Grain', effet('grain', Reglages.GRAIN))
   lignes[#lignes + 1] = ligne('Recette d\'export', f:popup_menu { items = listeRecettes, value = LrView.bind 'recette' })
   lignes[#lignes + 1] = f:checkbox { value = LrView.bind 'reprendreLR',
     title = 'Reprendre l\'exposition et la balance des blancs de Lightroom' }
@@ -131,11 +122,21 @@ local function demanderChoix(context)
   end
   local stock = filmsParId[p.film] or {}
   local diapo = Reglages.estDiapo(stock)
-  local papier = p.papier ~= '' and p.papier or stock.declaredPaper
+  local papier = papiersParId[p.papier]
+  if papier and not Reglages.papierConvient(stock, papier) then
+    LrDialogs.message('Ce papier ne tire pas ce film.',
+      'Un film noir et blanc se tire sur un papier noir et blanc, un film couleur sur un papier couleur.', 'info')
+    return nil
+  end
+  local source, erreurSource = Spektra.bibliotheque()
+  if not source then
+    LrDialogs.message('SpektraLab n\'ouvre pas le catalogue SpektraLR.', erreurSource, 'critical')
+    return nil
+  end
   return {
-    film = p.film, papier = papier, diapo = diapo, format = p.format, recette = p.recette,
+    film = p.film, papier = p.papier, diapo = diapo, format = p.format, recette = p.recette,
     halo = p.halo, haloForce = p.haloForce, grain = p.grain, grainForce = p.grainForce,
-    reprendreLR = p.reprendreLR, repartirDeZero = p.repartirDeZero, balanceTelleQuelle = balanceTelleQuelle,
+    reprendreLR = p.reprendreLR, repartirDeZero = p.repartirDeZero, source = source,
   }
 end
 
